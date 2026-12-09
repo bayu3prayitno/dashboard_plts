@@ -24,6 +24,7 @@
         'eye' => 'M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178zM15 12a3 3 0 11-6 0 3 3 0 016 0z',
         'shield' => 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285',
         'bolt' => 'M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z',
+        'id' => 'M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z',
     ];
 
     $labelCls = 'flex items-center gap-2 text-sm font-semibold text-ink mb-2';
@@ -149,6 +150,21 @@
                             <input type="checkbox" name="mqtt_clear_password" value="1" class="rounded border-line text-lime-dark focus:ring-lime"> Hapus password tersimpan
                         </label>
                     @endif
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="{{ $labelCls }}" for="mqtt_client_id">Client ID</label>
+                    <div class="{{ $chromeCls }} @error('mqtt_client_id') border-red-300 @enderror">
+                        <span class="{{ $tileCls }}">{!! $svg($icons['id'], 'size-5') !!}</span>
+                        <input id="mqtt_client_id" type="text" name="mqtt_client_id" value="{{ old('mqtt_client_id', $mqtt['mqtt_client_id']) }}"
+                               placeholder="{{ $mqttAutoClientId }}" maxlength="64" pattern="[A-Za-z0-9_\-]+" autocomplete="off" spellcheck="false"
+                               title="Huruf, angka, tanda - dan _ (tanpa spasi)" class="{{ $fieldCls }} font-mono">
+                    </div>
+                    @error('mqtt_client_id')
+                        <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                    @else
+                        <p class="{{ $hintCls }}">{!! $svg($icons['info'], 'size-4 shrink-0 text-lime-dark') !!} Kosongkan untuk ID otomatis.</p>
+                    @enderror
                 </div>
             </div>
 

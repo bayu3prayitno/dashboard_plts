@@ -19,20 +19,36 @@ class MqttSettings
         'mqtt_username' => ['default' => '', 'description' => 'Username broker MQTT'],
         'mqtt_password' => ['default' => '', 'description' => 'Password broker MQTT (terenkripsi)'],
         'mqtt_tls' => ['default' => '0', 'description' => 'Gunakan TLS ke broker (1 = ya, 0 = tidak)'],
+        'mqtt_client_id' => ['default' => '', 'description' => 'Client ID subscriber MQTT (kosong = otomatis)'],
     ];
 
-    /** Awalan ID klien; lihat clientId() untuk ID lengkapnya. */
-    public const CLIENT_ID = 'omahiot-subscriber';
+    /** Awalan ID klien otomatis; lihat autoClientId(). */
+    public const CLIENT_ID = 'vpp-subscriber';
+
+    /** Karakter yang boleh dipakai pada Client ID isian menu. */
+    public const CLIENT_ID_PATTERN = '/^[A-Za-z0-9_-]+$/';
 
     /**
-     * ID klien unik per instalasi: awalan + potongan hash APP_KEY, mis. omahiot-subscriber-3fa9c0d1e2.
+     * ID klien otomatis, unik per APP_KEY: awalan + potongan hash APP_KEY, mis. vpp-subscriber-3fa9c0d1e2.
      * Di broker publik (broker.emqx.io) ID tetap "omahiot-subscriber" bisa dipakai juga oleh instalasi lain;
      * broker lalu memutus salah satu klien setiap kali yang lain connect (saling tendang).
      * ID tetap sama antar-restart agar sesi persisten (QoS 1) tetap berlaku.
      */
-    public static function clientId(): string
+    public static function autoClientId(): string
     {
         return self::CLIENT_ID.'-'.substr(hash('sha256', (string) config('app.key')), 0, 10);
+    }
+
+    /**
+     * ID klien yang dipakai subscriber: isian menu Pengaturan Sistem, atau otomatis bila kosong.
+     * Isi manual bila dua instalasi berbagi APP_KEY (mis. .env disalin dari laptop ke server) dan broker yang sama.
+     * Mengganti ID = sesi persisten baru di broker; pesan yang masih tertahan untuk ID lama tidak diterima.
+     */
+    public static function clientId(?array $stored = null): string
+    {
+        $custom = ($stored ?? self::storedValues())['mqtt_client_id'];
+
+        return $custom !== '' ? $custom : self::autoClientId();
     }
 
     /**
@@ -56,7 +72,7 @@ class MqttSettings
             'username' => $stored['mqtt_username'] !== '' ? $stored['mqtt_username'] : null,
             'password' => self::plainPassword($stored['mqtt_password']),
             'tls' => $stored['mqtt_tls'] === '1',
-            'client_id' => self::clientId(),
+            'client_id' => self::clientId($stored),
             'topic' => self::TOPIC,
         ];
     }

@@ -124,6 +124,45 @@ class SettingsTest extends TestCase
         $this->assertNotSame($before, MqttSettings::fingerprint());
     }
 
+    public function test_blank_mqtt_client_id_uses_the_automatic_one(): void
+    {
+        $this->actingAs($this->user)->post(route('settings.mqttUpdate'), $this->mqttPayload(['mqtt_client_id' => '']));
+
+        $this->assertSame(MqttSettings::autoClientId(), MqttSettings::current()['client_id']);
+        $this->assertStringStartsWith(MqttSettings::CLIENT_ID.'-', MqttSettings::clientId());
+
+        $this->actingAs($this->user)->get(route('settings.system'))
+            ->assertSee('placeholder="'.MqttSettings::autoClientId().'"', false);
+    }
+
+    public function test_mqtt_client_id_from_menu_is_used_and_triggers_reconnect(): void
+    {
+        $before = MqttSettings::fingerprint();
+
+        $this->actingAs($this->user)
+            ->post(route('settings.mqttUpdate'), $this->mqttPayload(['mqtt_client_id' => 'omahiot-server_1']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('omahiot-server_1', MqttSettings::current()['client_id']);
+        $this->assertSame('omahiot-server_1', MqttSettings::clientId());
+        $this->assertNotSame($before, MqttSettings::fingerprint());
+
+        // Dikosongkan lagi = kembali ke ID otomatis
+        $this->actingAs($this->user)->post(route('settings.mqttUpdate'), $this->mqttPayload(['mqtt_client_id' => '']));
+        $this->assertSame(MqttSettings::autoClientId(), MqttSettings::clientId());
+    }
+
+    public function test_invalid_mqtt_client_id_is_rejected(): void
+    {
+        foreach (['id dengan spasi', 'vpp/subscriber', str_repeat('a', 65)] as $invalid) {
+            $this->actingAs($this->user)
+                ->post(route('settings.mqttUpdate'), $this->mqttPayload(['mqtt_client_id' => $invalid]))
+                ->assertSessionHasErrors('mqtt_client_id');
+        }
+
+        $this->assertNull(Setting::find('mqtt_client_id'));
+    }
+
     public function test_invalid_mqtt_port_is_rejected(): void
     {
         $this->actingAs($this->user)

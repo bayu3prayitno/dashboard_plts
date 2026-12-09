@@ -44,6 +44,7 @@ class SettingsController extends Controller
         return view('dashboard.settings.system', [
             'settings' => $this->currentSystemSettings(),
             'mqtt' => MqttSettings::forForm(),
+            'mqttAutoClientId' => MqttSettings::autoClientId(),
             'mqttHasPassword' => Setting::query()->where('key', 'mqtt_password')->where('value', '!=', '')->exists(),
             'resetScopes' => DataReset::SCOPES,
             'canResetData' => (bool) request()->user()?->isSuperAdmin(),
@@ -58,6 +59,10 @@ class SettingsController extends Controller
             'mqtt_port' => ['required', 'integer', 'between:1,65535'],
             'mqtt_username' => ['nullable', 'string', 'max:255'],
             'mqtt_password' => ['nullable', 'string', 'max:255'],
+            'mqtt_client_id' => ['nullable', 'string', 'max:64', 'regex:'.MqttSettings::CLIENT_ID_PATTERN],
+        ], [
+            'mqtt_client_id.regex' => 'Client ID hanya boleh berisi huruf, angka, tanda - dan _ (tanpa spasi).',
+            'mqtt_client_id.max' => 'Client ID maksimal 64 karakter.',
         ]);
 
         $before = MqttSettings::forForm();
@@ -68,6 +73,8 @@ class SettingsController extends Controller
             'mqtt_port' => (string) $data['mqtt_port'],
             'mqtt_username' => trim((string) ($data['mqtt_username'] ?? '')),
             'mqtt_tls' => $request->boolean('mqtt_tls') ? '1' : '0',
+            // Kosong = ID otomatis (MqttSettings::autoClientId)
+            'mqtt_client_id' => trim((string) ($data['mqtt_client_id'] ?? '')),
         ];
 
         foreach ($values as $key => $value) {
