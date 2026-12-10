@@ -12,4 +12,4 @@ Artisan::command('inspire', function () {
 Schedule::command('alerts:check-offline')->everyMinute();
 
 // Kolom status node, gateway, dan MQTT disinkronkan tiap 5 detik.
-Schedule::command('status:refresh')->everyFiveSeconds()->withoutOverlapping();
+Schedule::command('status:refresh')->everyFiveSeconds()->withoutOverlapping(1);

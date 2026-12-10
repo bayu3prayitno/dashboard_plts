@@ -89,6 +89,7 @@ Route::middleware('auth')->group(function () {
             ->json(['connected' => Gateway::subscriberConnected()])
             ->header('Cache-Control', 'no-store'))->name('mqtt');
         Route::get('/dashboard', [DashboardController::class, 'liveData'])->name('dashboard');
+        Route::get('/status', [DashboardController::class, 'liveStatus'])->name('status');
         Route::get('/alerts', [AlertController::class, 'liveStream'])->name('alerts');
         Route::get('/devices-status', [DeviceController::class, 'liveStatus'])->name('devices');
     });

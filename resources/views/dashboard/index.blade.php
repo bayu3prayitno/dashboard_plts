@@ -25,8 +25,8 @@
 
     $tiles = [
         ['route' => 'devices.index', 'icon' => 'cpu', 'label' => 'Total perangkat', 'value' => count($devices)],
-        ['route' => 'devices.index', 'icon' => 'wifi', 'label' => 'Online', 'value' => $onlineCount],
-        ['route' => 'devices.index', 'icon' => 'wifi-off', 'label' => "Offline > {$offlineMinutes} mnt", 'value' => $offlineCount],
+        ['route' => 'devices.index', 'icon' => 'wifi', 'label' => 'Online', 'value' => $onlineCount, 'live' => 'online'],
+        ['route' => 'devices.index', 'icon' => 'wifi-off', 'label' => "Offline > {$offlineMinutes} mnt", 'value' => $offlineCount, 'live' => 'offline'],
         ['route' => 'alerts.index', 'icon' => 'bell-ring', 'label' => 'Peringatan aktif', 'value' => $activeAlertCount],
     ];
 @endphp
@@ -93,7 +93,7 @@
 
                 <div class="glass flex gap-6 rounded-2xl px-5 py-4">
                     <div>
-                        <p class="text-2xl font-semibold tabular-nums">{{ $onlineCount }}<span class="text-sm font-medium text-muted">/{{ count($devices) }}</span></p>
+                        <p class="text-2xl font-semibold tabular-nums"><span data-live-count="online">{{ $onlineCount }}</span><span class="text-sm font-medium text-muted">/{{ count($devices) }}</span></p>
                         <p class="text-[11px] font-medium tracking-wide uppercase">Node online</p>
                     </div>
                     <div>
@@ -114,7 +114,7 @@
                     <a href="{{ route($t['route']) }}" class="flex items-center gap-3 rounded-3xl bg-white p-4 transition-shadow hover:shadow-md">
                         <span class="grid size-11 shrink-0 place-items-center rounded-full bg-canvas text-muted"><x-icon :name="$t['icon']" :size="19" /></span>
                         <span class="min-w-0">
-                            <span class="block text-2xl leading-tight font-semibold tabular-nums">{{ $t['value'] }}</span>
+                            <span class="block text-2xl leading-tight font-semibold tabular-nums" @isset($t['live']) data-live-count="{{ $t['live'] }}" @endisset>{{ $t['value'] }}</span>
                             <span class="block text-xs leading-tight text-muted">{{ $t['label'] }}</span>
                         </span>
                     </a>
@@ -168,8 +168,8 @@
                                     <td class="px-3 py-3 align-middle">
                                         <a href="{{ route('devices.show', $d['id']) }}" class="font-medium hover:underline">{{ $d['nama'] }}</a>
                                         <div class="mt-1 flex flex-wrap items-center gap-2">
-                                            <x-status-badge :status="$d['status']" />
-                                            <span class="text-xs whitespace-nowrap text-muted" title="{{ $d['last_seen'] ? $d['last_seen']->timezone(\App\Http\Controllers\DashboardController::tz())->translatedFormat('d M Y H:i').' WIB' : 'Belum pernah mengirim data' }}">{{ Format::relTime($d['last_seen']) }}</span>
+                                            <x-status-badge :status="$d['status']" data-status="{{ $d['status'] }}" data-live-device-status="{{ $d['id'] }}" />
+                                            <span data-live-device-seen="{{ $d['id'] }}" class="text-xs whitespace-nowrap text-muted" title="{{ $d['last_seen'] ? $d['last_seen']->timezone(\App\Http\Controllers\DashboardController::tz())->translatedFormat('d M Y H:i').' WIB' : 'Belum pernah mengirim data' }}">{{ Format::relTime($d['last_seen']) }}</span>
                                         </div>
                                     </td>
                                     @foreach ($sensors as $key => $s)
@@ -232,7 +232,7 @@
                             <a href="{{ route('dashboard.index', ['gateway' => $gw['id']]) }}" role="menuitem" data-gateway-option
                                 @if ($current) aria-current="true" @endif
                                 class="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-canvas aria-[current=true]:font-semibold">
-                                <span class="size-2 shrink-0 rounded-full {{ $gw['internet_status'] === 'connected' ? 'bg-lime' : 'bg-red-400' }}"></span>
+                                <span data-live-gw-dot="{{ $gw['id'] }}" class="size-2 shrink-0 rounded-full {{ $gw['internet_status'] === 'connected' ? 'bg-lime' : 'bg-red-400' }}"></span>
                                 <span class="min-w-0 flex-1 truncate">{{ $gw['nama'] }}</span>
                                 <span class="invisible text-primary group-aria-[current=true]:visible"><x-icon name="check" :size="15" /></span>
                             </a>
@@ -246,8 +246,8 @@
                 <p class="text-sm text-white/60">Status gateway</p>
                 <p class="mt-1 flex items-center gap-2 text-3xl font-semibold">
                     {{-- Online bila ada paket dari node mana pun dalam Offline Timeout (lihat Gateway::internetStatus) --}}
-                    <span class="size-2.5 rounded-full {{ $gateway['internet_status'] === 'connected' ? 'bg-lime' : 'bg-red-400' }}"></span>
-                    {{ $gateway['internet_status'] === 'connected' ? 'Online' : 'Offline' }}
+                    <span data-live-gw-dot="{{ $gateway['id'] }}" class="size-2.5 rounded-full {{ $gateway['internet_status'] === 'connected' ? 'bg-lime' : 'bg-red-400' }}"></span>
+                    <span data-live-gw-label>{{ $gateway['internet_status'] === 'connected' ? 'Online' : 'Offline' }}</span>
                 </p>
                 <ul class="mt-4 space-y-2 text-sm">
                     <li class="flex items-center justify-between gap-2">
@@ -256,7 +256,7 @@
                     </li>
                     <li class="flex items-center justify-between gap-2">
                         <span class="flex items-center gap-2 text-white/60"><x-icon name="radio" :size="15" /> Data Terakhir</span>
-                        <span class="font-medium">{{ Format::relTime($gateway['last_seen']) }}</span>
+                        <span data-live-gw-seen class="font-medium">{{ Format::relTime($gateway['last_seen']) }}</span>
                     </li>
                 </ul>
             </section>
@@ -333,6 +333,13 @@
             </section>
         </div>
     </div>
+
+    {{-- Badge status node untuk polling status: disalin skrip saat status node berubah --}}
+    <template data-live-badges>
+        @foreach (['online', 'offline', 'nonaktif'] as $s)
+            <x-status-badge :status="$s" data-status="{{ $s }}" />
+        @endforeach
+    </template>
 @endsection
 
 @push('scripts')
@@ -366,6 +373,83 @@
             toggle.focus();
         }
     });
+})();
+
+// Polling ringan status gateway dan node tiap 15 detik (api.live.status: hanya kolom status, tanpa data sensor).
+// Hanya berjalan saat tab terlihat; saat tab kembali aktif langsung dicek.
+(function () {
+    const GATEWAY_ID = @js($gateway['id']);
+    if (GATEWAY_ID === null) return;
+
+    const URL_STATUS = @js(route('api.live.status'));
+    const INTERVAL = 15000;
+    const badges = document.querySelector('[data-live-badges]')?.content;
+    let busy = false, lastPoll = Date.now();
+
+    // Sama dengan Format::relTime
+    const relTime = (iso) => {
+        if (!iso) return 'belum ada data';
+        const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+        if (min < 1) return 'baru saja';
+        if (min < 60) return `${min} menit lalu`;
+        const h = Math.floor(min / 60);
+        return h < 24 ? `${h} jam lalu` : `${Math.floor(h / 24)} hari lalu`;
+    };
+    const setText = (selector, text) => document.querySelectorAll(selector).forEach((el) => { el.textContent = text; });
+
+    const render = (data) => {
+        // Titik status gateway: di kartu dan di daftar pilihan gateway
+        for (const gw of data.gateways) {
+            const on = gw.internet_status === 'connected';
+            document.querySelectorAll(`[data-live-gw-dot="${gw.id}"]`).forEach((dot) => {
+                dot.classList.toggle('bg-lime', on);
+                dot.classList.toggle('bg-red-400', !on);
+            });
+        }
+        if (data.gateway) {
+            setText('[data-live-gw-label]', data.gateway.internet_status === 'connected' ? 'Online' : 'Offline');
+            setText('[data-live-gw-seen]', relTime(data.gateway.last_seen));
+        }
+
+        for (const d of data.devices) {
+            const badge = document.querySelector(`[data-live-device-status="${d.id}"]`);
+            const fresh = badges?.querySelector(`[data-status="${d.status}"]`);
+            if (badge && fresh && badge.dataset.status !== d.status) {
+                const clone = fresh.cloneNode(true);
+                clone.dataset.liveDeviceStatus = d.id;
+                badge.replaceWith(clone);
+            }
+            const seen = document.querySelector(`[data-live-device-seen="${d.id}"]`);
+            if (seen) {
+                seen.textContent = relTime(d.last_seen);
+                seen.title = d.last_seen_title;
+            }
+        }
+
+        setText('[data-live-count="online"]', data.onlineCount);
+        setText('[data-live-count="offline"]', data.offlineCount);
+    };
+
+    const poll = async () => {
+        if (busy || document.hidden) return;
+        busy = true;
+        lastPoll = Date.now();
+        try {
+            const res = await fetch(`${URL_STATUS}?gateway=${GATEWAY_ID}`, {
+                headers: { Accept: 'application/json' },
+                cache: 'no-store',
+                signal: AbortSignal.timeout(5000),
+            });
+            if (res.ok) render(await res.json());
+        } catch (e) {
+            // jaringan putus: coba lagi pada interval berikutnya
+        } finally {
+            busy = false;
+        }
+    };
+
+    setInterval(poll, INTERVAL);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastPoll > 5000) poll(); });
 })();
 
 (function () {

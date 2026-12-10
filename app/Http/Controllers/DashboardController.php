@@ -427,6 +427,39 @@ class DashboardController extends Controller
         return $values === [] ? null : array_sum($values) / count($values);
     }
 
+    /**
+     * API polling ringan khusus status (dipanggil dashboard tiap 15 detik): hanya membaca kolom status
+     * gateway dan node, tanpa query measurements dan tanpa menulis session. ?gateway=ID = gateway yang tampil.
+     */
+    public function liveStatus(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $gateways = Gateway::query()->get(['id', 'is_connected', 'last_seen_at']);
+        $gateway = $gateways->firstWhere('id', $request->integer('gateway'));
+
+        $devices = $gateway === null ? collect() : Device::query()
+            ->where('gateway_id', $gateway->id)
+            ->get(['id', 'is_active', 'is_online', 'last_seen_at'])
+            ->map(fn (Device $device) => [
+                'id' => $device->id,
+                'status' => $device->status(),
+                'last_seen' => $device->last_seen_at?->toIso8601String(),
+                'last_seen_title' => $device->last_seen_at
+                    ? $device->last_seen_at->timezone(self::tz())->translatedFormat('d M Y H:i').' WIB'
+                    : 'Belum pernah mengirim data',
+            ]);
+
+        return response()->json([
+            'gateways' => $gateways->map(fn (Gateway $gw) => ['id' => $gw->id, 'internet_status' => $gw->internet_status]),
+            'gateway' => $gateway === null ? null : [
+                'internet_status' => $gateway->internet_status,
+                'last_seen' => $gateway->last_seen_at?->toIso8601String(),
+            ],
+            'devices' => $devices,
+            'onlineCount' => $devices->where('status', Device::STATUS_ONLINE)->count(),
+            'offlineCount' => $devices->where('status', Device::STATUS_OFFLINE)->count(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     /** API untuk polling: return data dashboard terbaru (devices, status, measurements). */
     public function liveData(Request $request): \Illuminate\Http\JsonResponse
     {
