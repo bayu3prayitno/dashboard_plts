@@ -13,21 +13,23 @@
         <h3 class="text-lg font-semibold text-ink mb-4">Ambang Batas Parameter Sensor</h3>
         <p class="text-xs text-muted mb-4">Berlaku untuk semua perangkat yang tidak memiliki ambang batas khusus.</p>
 
+        {{-- Kolom Parameter menempel di kiri saat tabel digeser (HP). Latar solid: putih + gradien warna baris. --}}
+        @php $stickyCol = 'sticky left-0 z-10 bg-white bg-linear-to-r shadow-[inset_-1px_0_0_var(--color-line)] px-4 sm:px-6'; @endphp
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-canvas/60 border-b border-line">
                     <tr>
-                        <th class="px-6 py-3 text-left text-sm font-semibold text-ink">Parameter</th>
-                        <th class="px-6 py-3 text-left text-sm font-semibold text-ink">Unit</th>
-                        <th class="px-6 py-3 text-center text-sm font-semibold text-ink">Min</th>
-                        <th class="px-6 py-3 text-center text-sm font-semibold text-ink">Max</th>
+                        <th class="{{ $stickyCol }} from-canvas/60 to-canvas/60 py-3 text-left text-sm font-semibold text-ink whitespace-nowrap">Parameter</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-ink whitespace-nowrap">Unit</th>
+                        <th class="px-6 py-3 text-center text-sm font-semibold text-ink whitespace-nowrap">Min</th>
+                        <th class="px-6 py-3 text-center text-sm font-semibold text-ink whitespace-nowrap">Max</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
                     @foreach($sensors as $sensor => $info)
                     @php $current = $thresholds->get($sensor); @endphp
-                    <tr class="hover:bg-canvas/60">
-                        <td class="px-6 py-4 text-sm font-semibold text-ink">{{ $info['label'] }}</td>
+                    <tr class="group hover:bg-canvas/60">
+                        <td class="{{ $stickyCol }} group-hover:from-canvas/60 group-hover:to-canvas/60 py-4 text-sm font-semibold text-ink whitespace-nowrap">{{ $info['label'] }}</td>
                         <td class="px-6 py-4 text-sm text-muted">{{ $info['unit'] }}</td>
                         <td class="px-6 py-4 text-center">
                             <input type="number" step="0.01" name="thresholds[{{ $sensor }}][min]" value="{{ old("thresholds.$sensor.min", $current?->min_value) }}" class="w-24 px-3 py-1 border border-line rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary" required>

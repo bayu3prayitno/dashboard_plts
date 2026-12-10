@@ -54,26 +54,26 @@
         <!-- Current Sensor Values -->
         <div class="lg:col-span-2 card">
             <h3 class="text-lg font-semibold text-ink mb-4">Nilai Sensor Terkini</h3>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4">
                 <div class="p-4 bg-red-50 rounded border border-red-200">
                     <p class="text-muted text-sm">Suhu</p>
-                    <p class="text-3xl font-bold text-red-600">{{ $latest?->temperature ?? '-' }}°C</p>
+                    <p class="break-words text-2xl font-bold sm:text-3xl text-red-600">{{ $latest?->temperature ?? '-' }}°C</p>
                 </div>
                 <div class="p-4 bg-primary-soft rounded border border-lime/40">
                     <p class="text-muted text-sm">Tegangan</p>
-                    <p class="text-3xl font-bold text-primary">{{ $latest?->voltage ?? '-' }}V</p>
+                    <p class="break-words text-2xl font-bold sm:text-3xl text-primary">{{ $latest?->voltage ?? '-' }}V</p>
                 </div>
                 <div class="p-4 bg-yellow-50 rounded border border-yellow-200">
                     <p class="text-muted text-sm">Arus</p>
-                    <p class="text-3xl font-bold text-yellow-600">{{ $latest?->current ?? '-' }}A</p>
+                    <p class="break-words text-2xl font-bold sm:text-3xl text-yellow-600">{{ $latest?->current ?? '-' }}A</p>
                 </div>
                 <div class="p-4 bg-purple-50 rounded border border-purple-200">
                     <p class="text-muted text-sm">Daya</p>
-                    <p class="text-3xl font-bold text-purple-600">{{ $latest?->power ?? '-' }}W</p>
+                    <p class="break-words text-2xl font-bold sm:text-3xl text-purple-600">{{ $latest?->power ?? '-' }}W</p>
                 </div>
                 <div class="p-4 bg-indigo-50 rounded border border-indigo-200 col-span-2">
                     <p class="text-muted text-sm">Irradiance</p>
-                    <p class="text-3xl font-bold text-indigo-600">{{ $latest?->irradiance ?? '-' }}W/m²</p>
+                    <p class="break-words text-2xl font-bold sm:text-3xl text-indigo-600">{{ $latest?->irradiance ?? '-' }}W/m²</p>
                 </div>
             </div>
             @if($latest)
@@ -89,21 +89,21 @@
             <div class="p-4 bg-canvas/60 rounded">
                 <div class="text-center">
                     <p class="text-muted text-sm mb-2">RSSI (Received Signal Strength)</p>
-                    <p class="text-3xl font-bold text-ink">{{ $latest?->rssi ?? '-' }}</p>
+                    <p class="break-words text-2xl font-bold text-ink sm:text-3xl">{{ $latest?->rssi ?? '-' }}</p>
                     <p class="text-xs text-muted mt-2">dBm</p>
                 </div>
             </div>
             <div class="p-4 bg-canvas/60 rounded">
                 <div class="text-center">
                     <p class="text-muted text-sm mb-2">SNR (Signal-to-Noise Ratio)</p>
-                    <p class="text-3xl font-bold text-ink">{{ $latest?->snr ?? '-' }}</p>
+                    <p class="break-words text-2xl font-bold text-ink sm:text-3xl">{{ $latest?->snr ?? '-' }}</p>
                     <p class="text-xs text-muted mt-2">dB</p>
                 </div>
             </div>
             <div class="p-4 bg-canvas/60 rounded">
                 <div class="text-center">
                     <p class="text-muted text-sm mb-2">Packet Loss</p>
-                    <p class="text-3xl font-bold text-ink">{{ $latest?->packet_loss ?? '-' }}%</p>
+                    <p class="break-words text-2xl font-bold text-ink sm:text-3xl">{{ $latest?->packet_loss ?? '-' }}%</p>
                 </div>
             </div>
         </div>

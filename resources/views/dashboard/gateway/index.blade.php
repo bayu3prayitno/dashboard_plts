@@ -21,11 +21,11 @@
 <div class="space-y-6">
     <!-- Action Bar -->
     <div class="flex justify-end">
-        <button type="button" data-open-modal="create-gateway" class="btn btn-primary">Tambah Gateway</button>
+        <button type="button" data-open-modal="create-gateway" class="btn btn-primary w-full sm:w-auto">Tambah Gateway</button>
     </div>
 
-    <!-- Summary Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <!-- Summary Cards: 2 kolom di HP, 4 kolom mulai tablet -->
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <div class="card">
             <p class="text-muted text-sm">Total Gateway</p>
             <p class="text-3xl font-bold text-ink">{{ $gateways->count() }}</p>
@@ -44,27 +44,66 @@
         </div>
     </div>
 
-    <!-- Gateways Table -->
-    <div class="card overflow-hidden p-0">
-        <table class="w-full">
+    <!-- Mobile: daftar kartu (tabel 6 kolom tidak muat di layar sempit). Seluruh kartu bisa dipencet;
+         tombol "Lihat Detail" (span bergaya tombol, bukan <button> di dalam <a>) memperjelasnya. -->
+    <div class="space-y-3 md:hidden">
+        @forelse($gateways as $gateway)
+            <a href="{{ route('gateway.show', $gateway) }}" class="card block p-4 transition-colors active:bg-canvas/60">
+                <div class="flex items-start gap-3">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-canvas text-ink" aria-hidden="true">
+                        <x-icon name="router" :size="20" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold leading-snug break-words text-ink">{{ $gateway->name }}</p>
+                        <p class="mt-0.5 font-mono text-xs text-muted">{{ $gateway->gateway_code }}</p>
+                    </div>
+                    <x-status-badge :status="$gateway->internet_status" class="shrink-0" />
+                </div>
+
+                <dl class="mt-4 grid grid-cols-2 gap-2 text-sm">
+                    <div class="rounded-xl bg-canvas/60 px-3 py-2">
+                        <dt class="text-xs text-muted">Jumlah Node</dt>
+                        <dd class="font-semibold tabular-nums text-ink">{{ $gateway->devices_count }}</dd>
+                    </div>
+                    <div class="min-w-0 rounded-xl bg-canvas/60 px-3 py-2">
+                        <dt class="text-xs text-muted">Komunikasi Terakhir</dt>
+                        <dd class="truncate font-medium text-ink">{{ Format::relTime($gateway->last_seen_at) }}</dd>
+                    </div>
+                </dl>
+
+                <span class="btn btn-outline mt-3 w-full">
+                    Lihat Detail
+                    <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                    </svg>
+                </span>
+            </a>
+        @empty
+            <div class="card p-6 text-center text-sm text-muted">Belum ada gateway terdaftar.</div>
+        @endforelse
+    </div>
+
+    <!-- Gateways Table (tablet ke atas; bisa digeser bila kolom tidak muat) -->
+    <div class="card hidden overflow-x-auto p-0 md:block">
+        <table class="w-full min-w-[720px]">
             <thead class="bg-canvas/60 border-b border-line">
                 <tr>
-                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink">Nama Gateway</th>
-                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink">Kode</th>
-                    <th class="px-6 py-3 text-center text-sm font-semibold text-ink">Koneksi Server</th>
-                    <th class="px-6 py-3 text-center text-sm font-semibold text-ink">Jumlah Node</th>
-                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink">Komunikasi Terakhir</th>
-                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink">Aksi</th>
+                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink whitespace-nowrap">Nama Gateway</th>
+                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink whitespace-nowrap">Kode</th>
+                    <th class="px-6 py-3 text-center text-sm font-semibold text-ink whitespace-nowrap">Koneksi Server</th>
+                    <th class="px-6 py-3 text-center text-sm font-semibold text-ink whitespace-nowrap">Jumlah Node</th>
+                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink whitespace-nowrap">Komunikasi Terakhir</th>
+                    <th class="px-6 py-3 text-left text-sm font-semibold text-ink whitespace-nowrap">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-line">
                 @forelse($gateways as $gateway)
                 <tr class="hover:bg-canvas/60">
                     <td class="px-6 py-4 text-sm font-semibold text-ink">{{ $gateway->name }}</td>
-                    <td class="px-6 py-4 text-sm font-mono text-muted">{{ $gateway->gateway_code }}</td>
+                    <td class="px-6 py-4 text-sm font-mono text-muted whitespace-nowrap">{{ $gateway->gateway_code }}</td>
                     <td class="px-6 py-4 text-center"><x-status-badge :status="$gateway->internet_status" /></td>
                     <td class="px-6 py-4 text-center text-sm font-semibold text-ink">{{ $gateway->devices_count }}</td>
-                    <td class="px-6 py-4 text-sm text-muted">{{ Format::relTime($gateway->last_seen_at) }}</td>
+                    <td class="px-6 py-4 text-sm text-muted whitespace-nowrap">{{ Format::relTime($gateway->last_seen_at) }}</td>
                     <td class="px-6 py-4 text-sm">
                         <a href="{{ route('gateway.show', $gateway) }}" class="text-primary hover:underline font-semibold">Detail</a>
                     </td>

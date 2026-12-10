@@ -6,7 +6,7 @@
 
 @section('content')
 <div class="grid items-start gap-6 xl:grid-cols-3">
-    <div class="card p-8 xl:col-span-2">
+    <div class="card p-5 sm:p-8 xl:col-span-2">
         <form method="POST" action="{{ route('devices.update', $device) }}" class="space-y-6">
             @csrf
             @method('PUT')
@@ -59,7 +59,7 @@
             </div>
 
             <!-- Buttons -->
-            <div class="flex gap-4 pt-6 border-t">
+            <div class="flex flex-col-reverse gap-3 pt-6 border-t sm:flex-row sm:gap-4">
                 <button type="submit" class="flex-1 btn btn-primary font-semibold">Perbarui Perangkat</button>
                 <a href="{{ route('devices.index') }}" class="flex-1 btn btn-outline font-semibold text-center">Batal</a>
             </div>

@@ -7,38 +7,89 @@
 @section('content')
 <div class="space-y-6">
     <!-- Action Bar -->
-    <form method="GET" action="{{ route('devices.index') }}" class="flex justify-between items-center gap-3">
-        <div class="flex gap-3">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama/lokasi/node ID..."
-                   class="px-4 py-2 rounded-full border border-line bg-white outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary w-72">
-            <select name="status" onchange="this.form.submit()"
-                    class="px-4 py-2 rounded-full border border-line bg-white outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary">
-                <option value="">Semua Status</option>
-                <option value="online" @selected(request('status') === 'online')>Online</option>
-                <option value="offline" @selected(request('status') === 'offline')>Offline</option>
-                <option value="inactive" @selected(request('status') === 'inactive')>Nonaktif</option>
-            </select>
-            <button type="submit" class="btn btn-outline flex items-center gap-2">
+    {{-- Mobile: tombol ikon cari + Tambah; form pencarian muncul saat ikon dipencet
+         (langsung terbuka bila sedang ada filter). sm ke atas: form selalu tampil. --}}
+    @php $filtering = request('search') || request('status'); @endphp
+    <form method="GET" action="{{ route('devices.index') }}" class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex gap-2 sm:contents">
+            <button type="button" id="device-search-toggle" onclick="toggleDeviceSearch()"
+                    aria-controls="device-search" aria-expanded="{{ $filtering ? 'true' : 'false' }}" aria-label="Cari perangkat"
+                    class="relative grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-ink transition-colors hover:bg-canvas sm:hidden">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                 </svg>
-                Cari
+                @if($filtering)
+                    <span class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-lime ring-2 ring-canvas" aria-hidden="true"></span>
+                @endif
             </button>
-            @if(request('search') || request('status'))
-                <a href="{{ route('devices.index') }}" class="btn btn-outline text-muted">Reset</a>
-            @endif
+            <a href="{{ route('devices.create') }}" class="btn btn-primary flex flex-1 items-center justify-center gap-2 sm:order-last sm:flex-none">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                Tambah Perangkat
+            </a>
         </div>
-        <a href="{{ route('devices.create') }}" class="btn btn-primary flex items-center gap-2">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-            </svg>
-            Tambah Perangkat
-        </a>
+        <div id="device-search" class="{{ $filtering ? 'flex' : 'hidden' }} flex-col gap-3 sm:flex sm:flex-row sm:flex-wrap sm:items-center">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama/lokasi/node ID..."
+                   class="w-full min-w-0 px-4 py-2 rounded-full border border-line bg-white outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary sm:w-72">
+            <div class="flex gap-2 sm:gap-3">
+                <select name="status" onchange="this.form.submit()"
+                        class="min-w-0 flex-1 px-4 py-2 rounded-full border border-line bg-white outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary sm:flex-none">
+                    <option value="">Semua Status</option>
+                    <option value="online" @selected(request('status') === 'online')>Online</option>
+                    <option value="offline" @selected(request('status') === 'offline')>Offline</option>
+                    <option value="inactive" @selected(request('status') === 'inactive')>Nonaktif</option>
+                </select>
+                <button type="submit" class="btn btn-outline flex shrink-0 items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    Cari
+                </button>
+                @if($filtering)
+                    <a href="{{ route('devices.index') }}" class="btn btn-outline shrink-0 text-muted">Reset</a>
+                @endif
+            </div>
+        </div>
     </form>
 
-    <!-- Devices Table -->
-    <div class="card overflow-hidden p-0">
-        <table class="w-full">
+    <!-- Mobile: daftar kartu (tabel 7 kolom tidak muat di layar sempit) -->
+    <div class="space-y-3 md:hidden">
+        @forelse($devices as $device)
+            <div class="card p-4">
+                <div class="flex items-start justify-between gap-3">
+                    <a href="{{ route('devices.show', $device) }}" class="min-w-0">
+                        <p class="truncate font-semibold text-ink">{{ $device->name }}</p>
+                        <p class="font-mono text-xs text-muted">DEVICE_{{ str_pad($device->node_id, 3, '0', STR_PAD_LEFT) }}</p>
+                    </a>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <x-status-badge :status="$device->status()" />
+                        @include('dashboard.devices._actions', ['device' => $device])
+                    </div>
+                </div>
+                <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3 text-sm">
+                    <div class="min-w-0">
+                        <dt class="text-xs text-muted">Lokasi</dt>
+                        <dd class="truncate text-ink">{{ $device->location }}</dd>
+                    </div>
+                    <div class="min-w-0">
+                        <dt class="text-xs text-muted">Gateway</dt>
+                        <dd class="truncate text-ink">{{ $device->gateway?->name ?? '-' }}</dd>
+                    </div>
+                    <div class="col-span-2">
+                        <dt class="text-xs text-muted">Update Terakhir</dt>
+                        <dd class="text-ink">{{ $device->last_seen_at?->diffForHumans() ?? 'Belum ada data' }}</dd>
+                    </div>
+                </dl>
+            </div>
+        @empty
+            <div class="card p-6 text-center text-sm text-muted">Belum ada perangkat terdaftar.</div>
+        @endforelse
+    </div>
+
+    <!-- Devices Table (tablet ke atas; bisa digeser bila kolom tidak muat) -->
+    <div class="card hidden overflow-x-auto p-0 md:block">
+        <table class="w-full min-w-[860px]">
             <thead class="bg-canvas/60 border-b border-line">
                 <tr>
                     <th class="px-6 py-3 text-left text-sm font-semibold text-ink">ID Perangkat</th>
@@ -78,26 +129,7 @@
                     </td>
                     <td class="px-6 py-4 text-sm text-muted">{{ $device->last_seen_at?->diffForHumans() ?? 'Belum ada data' }}</td>
                     <td class="px-6 py-4 text-sm">
-                        <div class="action-menu">
-                            <button type="button" data-action-toggle aria-haspopup="true" aria-expanded="false" aria-label="Aksi untuk {{ $device->name }}"
-                                    class="p-1.5 rounded-full text-muted hover:bg-canvas hover:text-ink focus:outline-none focus:ring-2 focus:ring-primary/15">
-                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="5" r="1.75"></circle>
-                                    <circle cx="12" cy="12" r="1.75"></circle>
-                                    <circle cx="12" cy="19" r="1.75"></circle>
-                                </svg>
-                            </button>
-                            <div data-action-panel role="menu"
-                                 class="hidden fixed z-50 w-40 py-1 bg-white border border-line rounded-xl shadow-lg">
-                                <a href="{{ route('devices.show', $device) }}" role="menuitem" class="block px-4 py-2 text-sm text-ink hover:bg-canvas">Lihat</a>
-                                <a href="{{ route('devices.edit', $device) }}" role="menuitem" class="block px-4 py-2 text-sm text-ink hover:bg-canvas">Edit</a>
-                                @if($device->is_active)
-                                    <button type="button" role="menuitem" disabled title="Nonaktifkan perangkat terlebih dahulu" class="block w-full text-left px-4 py-2 text-sm text-gray-400 cursor-not-allowed">Hapus</button>
-                                @else
-                                    <button type="button" role="menuitem" onclick="deleteResource(@js(route('devices.delete', $device)), { title: 'Hapus perangkat?', confirmText: @js('Perangkat '.$device->name.' beserta seluruh riwayatnya akan dihapus permanen.') })" class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
-                                @endif
-                            </div>
-                        </div>
+                        @include('dashboard.devices._actions', ['device' => $device])
                     </td>
                 </tr>
                 @empty
@@ -110,7 +142,7 @@
     </div>
 
     <!-- Pagination -->
-    <div class="flex justify-between items-center text-sm text-muted">
+    <div class="flex flex-col items-center gap-3 text-sm text-muted sm:flex-row sm:justify-between">
         <span>Menampilkan {{ $devices->count() }} dari {{ $devices->total() }} perangkat</span>
         <x-pagination :paginator="$devices" />
     </div>
@@ -119,6 +151,16 @@
 
 @push('scripts')
 <script>
+// Mobile: buka/tutup form pencarian dari tombol ikon cari
+function toggleDeviceSearch() {
+    const panel = document.getElementById('device-search');
+    const show = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !show);
+    panel.classList.toggle('flex', show);
+    document.getElementById('device-search-toggle').setAttribute('aria-expanded', show ? 'true' : 'false');
+    if (show) panel.querySelector('input[name="search"]')?.focus();
+}
+
 (() => {
     let openPanel = null;
 
