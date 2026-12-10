@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
  * - devices.is_online     : last_seen_at dalam Offline Timeout
  * - gateways.is_online    : last_seen_at (paket data valid) dalam Offline Timeout
  * - gateways.is_connected : internet_last_seen_at (pesan apa pun) dalam Offline Timeout
- * - gateways.is_mqtt_connected : heartbeat subscriber tidak lebih tua dari 30 detik
+ * - gateways.is_mqtt_connected : heartbeat subscriber masih aktif
  */
 class ConnectionStatus
 {

@@ -24,7 +24,7 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
         <section class="card">
             <div class="flex items-center gap-2 text-sm text-muted"><x-icon name="server" :size="16" /> Broker MQTT</div>
-            <div class="mt-3"><x-status-badge :status="$gateway->mqtt_status" /></div>
+            <div class="mt-3"><x-mqtt-status :status="$gateway->mqtt_status" badge /></div>
             <p class="mt-2 text-xs text-muted">Koneksi subscriber server ke broker</p>
         </section>
         <section class="card">

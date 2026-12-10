@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Cache;
  * Status disimpan sebagai boolean:
  * - is_online         : paket data valid dalam Offline Timeout (dari last_seen_at)
  * - is_connected      : pesan apa pun dari gateway dalam Offline Timeout (dari internet_last_seen_at)
- * - is_mqtt_connected : subscriber server terhubung ke broker (heartbeat ≤ 30 detik)
+ * - is_mqtt_connected : subscriber server terhubung ke broker (heartbeat ≤ 5 detik)
  * Diperbarui saat data/pesan masuk dan tiap 5 detik oleh `status:refresh` (App\Services\ConnectionStatus).
- * `status`, `internet_status`, dan `mqtt_status` hanyalah label teks dari kolom itu untuk tampilan/API.
+ * Label `mqtt_status` membaca heartbeat langsung untuk tampilan/API.
  */
 #[Fillable(['name', 'is_online', 'is_connected', 'is_mqtt_connected', 'last_seen_at', 'internet_last_seen_at'])]
 class Gateway extends Model
@@ -34,7 +34,7 @@ class Gateway extends Model
     public const MQTT_HEARTBEAT_KEY = 'mqtt:subscriber:heartbeat';
 
     /** Subscriber dianggap terputus bila heartbeat lebih tua dari detik ini. */
-    public const MQTT_HEARTBEAT_TIMEOUT = 30;
+    public const MQTT_HEARTBEAT_TIMEOUT = 5;
 
     /** Heartbeat subscriber masih baru. Dipakai status:refresh untuk mengisi is_mqtt_connected. */
     public static function subscriberConnected(): bool
@@ -44,10 +44,12 @@ class Gateway extends Model
         return $at !== null && (time() - (int) $at) <= self::MQTT_HEARTBEAT_TIMEOUT;
     }
 
-    /** Label MQTT dari kolom is_mqtt_connected. */
+    /**
+     * Label MQTT untuk tampilan dan API mengikuti heartbeat subscriber.
+     */
     protected function mqttStatus(): Attribute
     {
-        return Attribute::get(fn () => $this->is_mqtt_connected ? 'connected' : 'disconnected');
+        return Attribute::get(fn () => self::subscriberConnected() ? 'connected' : 'disconnected');
     }
 
     /** Label koneksi gateway dari kolom is_connected. */

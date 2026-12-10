@@ -250,15 +250,14 @@
                     {{ $gateway['internet_status'] === 'connected' ? 'Online' : 'Offline' }}
                 </p>
                 <ul class="mt-4 space-y-2 text-sm">
-                    @foreach ([
-                        ['server', 'Broker MQTT', $gateway['mqtt_status'] === 'connected' ? 'Terhubung' : 'Terputus'],
-                        ['radio', 'Data Terakhir', Format::relTime($gateway['last_seen'])],
-                    ] as [$icon, $label, $value])
-                        <li class="flex items-center justify-between gap-2">
-                            <span class="flex items-center gap-2 text-white/60"><x-icon :name="$icon" :size="15" /> {{ $label }}</span>
-                            <span class="font-medium">{{ $value }}</span>
-                        </li>
-                    @endforeach
+                    <li class="flex items-center justify-between gap-2">
+                        <span class="flex items-center gap-2 text-white/60"><x-icon name="server" :size="15" /> Broker MQTT</span>
+                        <x-mqtt-status :status="$gateway['mqtt_status']" class="font-medium" />
+                    </li>
+                    <li class="flex items-center justify-between gap-2">
+                        <span class="flex items-center gap-2 text-white/60"><x-icon name="radio" :size="15" /> Data Terakhir</span>
+                        <span class="font-medium">{{ Format::relTime($gateway['last_seen']) }}</span>
+                    </li>
                 </ul>
             </section>
 

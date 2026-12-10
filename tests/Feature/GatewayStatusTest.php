@@ -156,6 +156,30 @@ class GatewayStatusTest extends TestCase
         $this->assertTrue($gateway->fresh()->is_online);
     }
 
+    public function test_mqtt_status_is_disconnected_when_heartbeat_stops_even_if_flag_is_stale(): void
+    {
+        // Subscriber & scheduler berhenti bersamaan: kolom tertinggal true, tidak ada yang menulis false
+        $gateway = $this->makeGateway();
+        $gateway->update(['is_mqtt_connected' => true]);
+
+        Cache::put(Gateway::MQTT_HEARTBEAT_KEY, time(), 60);
+        $this->assertSame('connected', $gateway->fresh()->mqtt_status);
+
+        // Heartbeat basi → terputus, walau kolom masih true
+        Cache::put(Gateway::MQTT_HEARTBEAT_KEY, time() - Gateway::MQTT_HEARTBEAT_TIMEOUT - 1, 60);
+        $this->assertTrue($gateway->fresh()->is_mqtt_connected);
+        $this->assertSame('disconnected', $gateway->fresh()->mqtt_status);
+
+        // Heartbeat hilang sama sekali (mis. cache dibersihkan) → terputus
+        Cache::forget(Gateway::MQTT_HEARTBEAT_KEY);
+        $this->assertSame('disconnected', $gateway->fresh()->mqtt_status);
+
+        // Halaman detail gateway ikut menampilkan Terputus
+        $user = \App\Models\User::factory()->create(['role' => \App\Models\User::ROLE_SUPER_ADMIN]);
+        $this->actingAs($user)->get(route('gateway.show', $gateway))->assertOk()
+            ->assertViewHas('gateway', fn (Gateway $g) => $g->mqtt_status === 'disconnected');
+    }
+
     public function test_refresh_sets_mqtt_flag_from_subscriber_heartbeat(): void
     {
         $gateway = $this->makeGateway();

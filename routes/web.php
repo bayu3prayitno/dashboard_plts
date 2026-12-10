@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\GatewayApiController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Models\Gateway;
 
 // Autentikasi
 Route::middleware('guest')->group(function () {
@@ -84,6 +85,9 @@ Route::middleware('auth')->group(function () {
 
     // API untuk live data (polling + SSE)
     Route::prefix('api/live')->name('api.live.')->group(function () {
+        Route::get('/mqtt-status', fn () => response()
+            ->json(['connected' => Gateway::subscriberConnected()])
+            ->header('Cache-Control', 'no-store'))->name('mqtt');
         Route::get('/dashboard', [DashboardController::class, 'liveData'])->name('dashboard');
         Route::get('/alerts', [AlertController::class, 'liveStream'])->name('alerts');
         Route::get('/devices-status', [DeviceController::class, 'liveStatus'])->name('devices');

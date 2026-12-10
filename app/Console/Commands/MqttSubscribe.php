@@ -27,7 +27,7 @@ class MqttSubscribe extends Command
     protected $description = 'Berlangganan MQTT dari Gateway dan menyimpan data sensor';
 
     /** Interval heartbeat (detik) yang dibaca web untuk menentukan status MQTT. */
-    private const HEARTBEAT_INTERVAL = 5;
+    private const HEARTBEAT_INTERVAL = 1;
 
     /** Seberapa sering (detik) setting MQTT diperiksa. Perubahan diterapkan tanpa restart proses. */
     private const SETTINGS_CHECK_INTERVAL = 5;
@@ -36,7 +36,7 @@ class MqttSubscribe extends Command
     private const CODE_CHECK_INTERVAL = 300;
 
     /** Jeda reconnect (detik): naik bertahap sampai batas ini selama broker/DB belum bisa dihubungi. */
-    private const RETRY_MAX_DELAY = 30;
+    private const RETRY_MAX_DELAY = 5;
 
     private ?ConnectionStatus $connectionStatus = null;
 
@@ -61,7 +61,7 @@ class MqttSubscribe extends Command
                     ->setPassword($config['password'])
                     ->setUseTls($config['tls'])
                     ->setConnectTimeout(5)
-                    ->setKeepAliveInterval(15);
+                    ->setKeepAliveInterval(2);
 
                 // Client ID tetap diperlukan untuk sesi MQTT persisten. Tanpa PID,
                 // broker dapat mengirim ulang pesan QoS 1 yang belum diterima saat reconnect.
@@ -74,7 +74,9 @@ class MqttSubscribe extends Command
                 $this->info("Terhubung ke broker {$config['host']}:{$config['port']}, topik {$config['topic']}");
                 $delay = 2;
 
-                $lastHeartbeat = 0.0;
+                $this->writeHeartbeat();
+                $this->safeDb(fn () => $connectionStatus->setMqttConnected(true));
+                $lastHeartbeat = microtime(true);
                 $lastSettingsCheck = microtime(true);
                 $lastCodeCheck = microtime(true);
 
@@ -84,9 +86,7 @@ class MqttSubscribe extends Command
 
                     // Heartbeat hanya ditulis selama loop benar-benar berjalan (= masih terhubung)
                     if (microtime(true) - $lastHeartbeat >= self::HEARTBEAT_INTERVAL) {
-                        $this->safeCache(fn () => Cache::put(Gateway::MQTT_HEARTBEAT_KEY, time(), now()->addMinutes(10)));
-                        // gateways.is_mqtt_connected = true (hanya baris yang belum, mis. gateway baru)
-                        $this->safeDb(fn () => $connectionStatus->setMqttConnected(true));
+                        $this->writeHeartbeat();
                         $lastHeartbeat = microtime(true);
                     }
 
@@ -129,6 +129,11 @@ class MqttSubscribe extends Command
                 $delay = min(max($delay * 2, 2), self::RETRY_MAX_DELAY);
             }
         }
+    }
+
+    private function writeHeartbeat(): void
+    {
+        $this->safeCache(fn () => Cache::put(Gateway::MQTT_HEARTBEAT_KEY, time(), Gateway::MQTT_HEARTBEAT_TIMEOUT));
     }
 
     /** Tutup klien & tandai terputus di web tanpa pernah melempar exception. */
