@@ -29,6 +29,7 @@ class SettingsCache
             'timezone',
             'offline_timeout_minutes',
             'data_retention_days',
+            'measurement_visible_from',
             'beacon_interval_minutes',
         ];
 

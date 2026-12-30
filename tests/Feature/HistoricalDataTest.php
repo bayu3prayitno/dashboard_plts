@@ -6,7 +6,9 @@ use App\Models\Device;
 use App\Models\Gateway;
 use App\Models\Measurement;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class HistoricalDataTest extends TestCase
@@ -101,6 +103,45 @@ class HistoricalDataTest extends TestCase
             ->get(route('historical.index', ['date_from' => '2026-11-14', 'date_to' => '2026-11-14']))
             ->assertOk()
             ->assertViewHas('data', fn (array $rows) => count($rows) === 1 && $rows[0]['timestamp'] === '2026-11-14 00:30:00');
+    }
+
+    public function test_global_visibility_cutoff_hides_older_measurements_and_can_be_cleared(): void
+    {
+        $disk = Storage::disk('local');
+        $this->travelTo(CarbonImmutable::parse('2026-12-30 06:20:00', 'UTC'));
+        $this->measurement($this->deviceA, 1, '2026-12-30 06:09:59', temp: 90.0);
+        $this->measurement($this->deviceA, 2, '2026-12-30 06:10:00', temp: 22.0);
+        $this->measurement($this->deviceA, 3, '2026-12-30 06:15:00', temp: 24.0);
+        $this->measurement($this->deviceB, 4, '2026-12-30 06:09:59');
+
+        $this->actingAs($this->user)->post(route('historical.filter'))->assertJsonPath('meta.total', 4);
+        $disk->put(Measurement::VISIBLE_FROM_FILE, "2026-12-30 13:10\r\n");
+        $this->assertSame('2026-12-30 06:10:00', Measurement::visibleFrom());
+
+        $this->get(route('historical.index'))
+            ->assertViewHas('data', fn (array $rows) => array_column($rows, 'packet_number') === [3, 2]);
+        $this->post(route('historical.filter'), ['date_from' => '2026-12-30T12:00'])->assertJsonPath('meta.total', 2);
+        $this->get(route('historical.chartData', ['sensor_type' => 'temperature']))
+            ->assertJsonCount(1, 'datasets')
+            ->assertJsonPath('datasets.0.data.0.y', 22)
+            ->assertJsonPath('datasets.0.data.1.y', 24);
+
+        $csv = $this->get(route('historical.exportCsv'))->assertOk()->streamedContent();
+        $this->assertStringContainsString('2026-12-30 13:10:00', $csv);
+        $this->assertStringNotContainsString('2026-12-30 13:09:59', $csv);
+
+        $this->get(route('api.live.dashboard'))
+            ->assertJsonPath('devices.0.latest.temperature', 24)
+            ->assertJsonPath('devices.1.latest.temperature', null);
+        $this->get(route('devices.show', $this->deviceA))
+            ->assertViewHas('trend24', fn (array $trend) => end($trend['temperature']) === 23.0);
+        $this->get(route('devices.show', $this->deviceB))->assertViewHas('latest', fn ($latest) => $latest === null);
+        $this->get(route('gateway.show', $this->deviceB->gateway_id))
+            ->assertViewHas('devices', fn ($devices) => $devices[1]['latest'] === null);
+
+        $disk->put(Measurement::VISIBLE_FROM_FILE, 'off');
+        $this->post(route('historical.filter'))->assertJsonPath('meta.total', 4);
+        $this->assertDatabaseCount('measurements', 4);
     }
 
     public function test_invalid_date_range_is_rejected(): void

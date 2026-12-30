@@ -24,7 +24,7 @@ class GatewayController extends Controller
         // Setiap Node beserta pengukuran terakhirnya (untuk RSSI, SNR, packet loss)
         $devices = $gateway->devices()->orderBy('node_id')->get()->map(fn ($device) => [
             'device' => $device,
-            'latest' => $device->measurements()->latest('recorded_at')->first(),
+            'latest' => $device->measurements()->visible()->latest('recorded_at')->first(),
         ]);
 
         return view('dashboard.gateway.show', [

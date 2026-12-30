@@ -191,7 +191,7 @@ class HistoricalDataController extends Controller
     {
         $readings = [];
         foreach ($devices as $device) {
-            $rows = Measurement::where('device_id', $device['id'])
+            $rows = Measurement::visible()->where('device_id', $device['id'])
                 ->orderByDesc('recorded_at')->orderByDesc('id')
                 ->limit(self::CHART_MAX_POINTS)
                 ->get(['device_id', 'recorded_at', ...array_keys(self::SENSORS)]);
@@ -242,7 +242,8 @@ class HistoricalDataController extends Controller
      */
     private function rangeChartPoints(array $filters): array
     {
-        $query = $this->filteredQuery($filters);
+        $visibleFrom = Measurement::visibleFrom();
+        $query = $this->filteredQuery($filters, $visibleFrom);
         $range = (clone $query)->toBase()
             ->selectRaw('MIN(recorded_at) as first_at, MAX(recorded_at) as last_at')
             ->first();
@@ -257,6 +258,10 @@ class HistoricalDataController extends Controller
         $start = $filters['date_from'] !== null
             ? $this->localFilterTime($filters['date_from'])
             : $first->startOfDay();
+
+        if ($visibleFrom !== '') {
+            $start = $start->max($this->fromUtc($visibleFrom));
+        }
 
         $end = $filters['date_to'] !== null
             ? $this->localFilterTime($filters['date_to'], true)
@@ -361,9 +366,9 @@ class HistoricalDataController extends Controller
     }
 
     /** Query dasar yang dipakai bersama oleh tabel, statistik, grafik, dan ekspor. */
-    private function filteredQuery(array $filters): Builder
+    private function filteredQuery(array $filters, ?string $visibleFrom = null): Builder
     {
-        $query = Measurement::query();
+        $query = Measurement::visible($visibleFrom);
 
         if ($filters['gateway_id'] !== null) {
             $query->whereIn('device_id', Device::select('id')->where('gateway_id', $filters['gateway_id']));

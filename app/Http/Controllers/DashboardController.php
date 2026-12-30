@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Alert;
 use App\Models\Device;
 use App\Models\Gateway;
+use App\Models\Measurement;
 use App\Models\Setting;
 use App\Support\SettingsCache;
 use Carbon\CarbonImmutable;
@@ -56,12 +57,13 @@ class DashboardController extends Controller
     {
         $now = CarbonImmutable::now(self::tz());
         $offlineMinutes = Device::offlineTimeoutMinutes();
+        $visibleFrom = Measurement::visibleFrom();
 
         // Semua isi dashboard (node, ringkasan, tren, peringatan) hanya dari gateway yang dipilih
         $gateways = $this->gatewayRows();
         $selected = $this->selectedGateway($request, $gateways);
 
-        $latest = $this->latestMeasurements();
+        $latest = $this->latestMeasurements($visibleFrom);
         $devices = $this->gatewayDevices($selected['id'])
             ->map(fn (Device $device) => $this->deviceRow($device, $latest->get($device->id)))
             ->all();
@@ -77,9 +79,13 @@ class DashboardController extends Controller
             }
         }
 
-        $trend = Cache::remember('dashboard_trend_'.($selected['id'] ?? 0).'_'.$now->format('Y-m-d-H'), 300,
-            fn () => $this->trend($activeDevices, $now)
-        );
+        $trendKey = 'dashboard_trend_'.($selected['id'] ?? 0).'_'.$now->format('Y-m-d-H');
+        $cachedTrend = Cache::get($trendKey);
+        if (($cachedTrend['visible_from'] ?? null) !== $visibleFrom) {
+            $cachedTrend = ['visible_from' => $visibleFrom, 'data' => $this->trend($activeDevices, $now, $visibleFrom)];
+            Cache::put($trendKey, $cachedTrend, 300);
+        }
+        $trend = $cachedTrend['data'];
 
         $powerNow = $avg('power');
         $powerPeak = max(array_map(fn ($p) => $p['value'] ?? 0, $trend['avg']['power']['24h']));
@@ -176,19 +182,23 @@ class DashboardController extends Controller
     }
 
     /** Pengukuran terakhir tiap perangkat, dikunci dengan device_id. */
-    private function latestMeasurements(): Collection
+    private function latestMeasurements(?string $visibleFrom = null): Collection
     {
-        $driver = DB::getDriverName();
+        $latest = Measurement::visible($visibleFrom)
+            ->selectRaw('device_id, MAX(recorded_at) AS max_recorded_at')
+            ->groupBy('device_id')
+            ->toBase();
 
-        if ($driver === 'mysql') {
-            return $this->latestMeasurementsMySQL();
+        if (DB::getDriverName() === 'mysql') {
+            return DB::table('measurements')
+                ->whereIn(DB::raw('(device_id, recorded_at)'), $latest)
+                ->get()
+                ->keyBy('device_id');
         }
 
         return DB::table('measurements as m')
             ->joinSub(
-                DB::table('measurements')
-                    ->selectRaw('device_id, MAX(recorded_at) AS max_recorded_at')
-                    ->groupBy('device_id'),
+                $latest,
                 'latest',
                 fn ($join) => $join
                     ->on('m.device_id', '=', 'latest.device_id')
@@ -197,22 +207,6 @@ class DashboardController extends Controller
             ->select('m.*')
             ->get()
             ->unique('device_id')
-            ->keyBy('device_id');
-    }
-
-    private function latestMeasurementsMySQL(): Collection
-    {
-        return DB::table(DB::raw(<<<'SQL'
-            (SELECT * FROM measurements
-             WHERE (device_id, recorded_at) IN (
-                SELECT device_id, MAX(recorded_at)
-                FROM measurements
-                GROUP BY device_id
-             )) AS m
-        SQL
-        ))
-            ->select('m.*')
-            ->get()
             ->keyBy('device_id');
     }
 
@@ -305,7 +299,7 @@ class DashboardController extends Controller
      *
      * @param  array<int, string>  $devices  id perangkat aktif => nama
      */
-    private function trend(array $devices, CarbonImmutable $now): array
+    private function trend(array $devices, CarbonImmutable $now, string $visibleFrom): array
     {
         $days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
         // WIB tidak memakai DST, jadi offset jam tetap; dipakai untuk pengelompokan di SQL
@@ -340,12 +334,12 @@ class DashboardController extends Controller
         $group7 = "DATE(DATE_ADD(recorded_at, INTERVAL {$offsetHours} HOUR)) AS day_key";
 
         // Rata-rata lintas perangkat
-        $byTime24 = $this->averages($deviceIds, $start, $now, $group24, ['hour_key', 'half_key']);
-        $byTime7 = $this->averages($deviceIds, $now->subDays(6)->startOfDay(), $now, $group7, ['day_key']);
+        $byTime24 = $this->averages($deviceIds, $start, $now, $group24, ['hour_key', 'half_key'], $visibleFrom);
+        $byTime7 = $this->averages($deviceIds, $now->subDays(6)->startOfDay(), $now, $group7, ['day_key'], $visibleFrom);
 
         // Per perangkat (kunci: device_id|...)
-        $perDevice24 = $this->averages($deviceIds, $start, $now, "device_id, {$group24}", ['device_id', 'hour_key', 'half_key']);
-        $perDevice7 = $this->averages($deviceIds, $now->subDays(6)->startOfDay(), $now, "device_id, {$group7}", ['device_id', 'day_key']);
+        $perDevice24 = $this->averages($deviceIds, $start, $now, "device_id, {$group24}", ['device_id', 'hour_key', 'half_key'], $visibleFrom);
+        $perDevice7 = $this->averages($deviceIds, $now->subDays(6)->startOfDay(), $now, "device_id, {$group7}", ['device_id', 'day_key'], $visibleFrom);
 
         $avg = [];
         $devicesOut = [];
@@ -399,7 +393,7 @@ class DashboardController extends Controller
      * @param  array<string>  $groupBy  alias kolom grup dari $groupSql
      * @return Collection<string, object> dikunci dengan nilai grup digabung "|"
      */
-    private function averages(array $deviceIds, CarbonImmutable $from, CarbonImmutable $to, string $groupSql, array $groupBy): Collection
+    private function averages(array $deviceIds, CarbonImmutable $from, CarbonImmutable $to, string $groupSql, array $groupBy, string $visibleFrom): Collection
     {
         if ($deviceIds === []) {
             return collect();
@@ -407,7 +401,7 @@ class DashboardController extends Controller
 
         $avgSql = implode(', ', array_map(fn (string $key) => "AVG({$key}) AS {$key}", array_keys(self::SENSORS)));
 
-        return DB::table('measurements')
+        return Measurement::visible($visibleFrom)->toBase()
             ->whereIn('device_id', $deviceIds)
             ->whereBetween('recorded_at', [
                 $from->utc()->format('Y-m-d H:i:s'),

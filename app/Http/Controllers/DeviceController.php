@@ -60,7 +60,7 @@ class DeviceController extends Controller
     {
         return view('dashboard.devices.show', [
             'device' => $device->load('gateway'),
-            'latest' => $device->measurements()->latest('recorded_at')->first(),
+            'latest' => $device->measurements()->visible()->latest('recorded_at')->first(),
             'alerts' => $device->alerts()->latest('triggered_at')->limit(5)->get(),
             'trend24' => $this->trend24h($device),
         ]);
@@ -77,7 +77,7 @@ class DeviceController extends Controller
         $currentBucket = $now->setMinute($now->minute >= 30 ? 30 : 0)->startOfMinute();
         $start = $currentBucket->subMinutes(30 * 47);
 
-        $rows = $device->measurements()
+        $rows = $device->measurements()->visible()
             ->where('recorded_at', '>=', $start->utc()->format('Y-m-d H:i:s'))
             ->get(['recorded_at', 'temperature', 'voltage', 'current']);
 

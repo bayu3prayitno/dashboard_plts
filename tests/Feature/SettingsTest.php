@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Models\ActivityLog;
 use App\Models\Device;
 use App\Models\Gateway;
+use App\Models\Measurement;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\MqttSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SettingsTest extends TestCase
@@ -54,6 +57,73 @@ class SettingsTest extends TestCase
             ->assertSee('value="90"', false)
             ->assertSee('Broker MQTT')
             ->assertDontSee('mqtt_topic');
+    }
+
+    public function test_measurement_visibility_is_hidden_from_standard_settings(): void
+    {
+        $key = Measurement::VISIBLE_FROM_SETTING;
+        $setting = Setting::create(['key' => $key, 'value' => '2026-12-30 06:10:00', 'description' => 'Awal tampilan data sensor']);
+        $legacyEntry = ActivityLog::record($this->user->id, 'setting.updated', $setting, [$key => ''], [$key => $setting->value]);
+
+        $this->actingAs($this->user)->get(route('settings.system'))
+            ->assertOk()
+            ->assertDontSee($key)
+            ->assertDontSee('/settings/tools/sensor-window')
+            ->assertDontSee('Tampilkan Data Sensor Mulai');
+
+        $this->post(route('settings.systemUpdate'), $this->systemPayload([$key => '2026-12-31T13:10']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-30 06:10:00', $setting->fresh()->value);
+
+        Storage::disk('local')->put(Measurement::VISIBLE_FROM_FILE, '2026-12-30 13:10');
+        $this->get(route('storage.local', ['path' => Measurement::VISIBLE_FROM_FILE]))->assertForbidden();
+
+        $this->get(route('settings.auditLog'))
+            ->assertOk()
+            ->assertDontSee($key)
+            ->assertViewHas('stats', fn (array $stats) => $stats['total'] === 0);
+        $this->assertModelExists($legacyEntry);
+    }
+
+    public function test_developer_can_change_measurement_visibility_with_a_private_code(): void
+    {
+        $developer = Storage::fake('developer');
+        $cutoff = Storage::disk('local');
+        $page = route('settings.measurementVisibility');
+        $unlock = route('settings.measurementVisibility.unlock');
+        $update = route('settings.measurementVisibility.update');
+        $code = 'developer-code-for-test';
+        $passwordHash = Hash::make($code);
+
+        $this->get($page)->assertRedirect(route('login'));
+        $this->actingAs($this->user)->get($page)->assertNotFound();
+
+        $developer->put('measurement-access.key', $passwordHash);
+        $cutoff->put(Measurement::VISIBLE_FROM_FILE, '2026-12-30 13:10');
+        $this->get($page)->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('Kode Developer')
+            ->assertDontSee('Tampilkan Data Sensor Mulai')
+            ->assertDontSee($code)
+            ->assertDontSee($passwordHash);
+
+        $this->put($update, ['visible_from' => '2026-12-30T15:00'])->assertNotFound();
+        $this->from($page)->post($unlock, ['password' => 'kode-salah'])->assertSessionHasErrors('password');
+        $this->from($page)->post($unlock, ['password' => $passwordHash])->assertSessionHasErrors('password');
+        $this->assertSame('2026-12-30 06:10:00', Measurement::visibleFrom());
+
+        $this->post($unlock, ['password' => $code])->assertRedirect($page)->assertSessionHasNoErrors();
+        $this->get($page)->assertSee('value="2026-12-30T13:10"', false);
+        $this->from($page)->put($update, ['visible_from' => '2026-02-30T12:00'])->assertSessionHasErrors('visible_from');
+        $this->assertSame('2026-12-30 06:10:00', Measurement::visibleFrom());
+
+        $this->put($update, ['visible_from' => '2026-12-30T15:00'])->assertRedirect($page)->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-30 08:00:00', Measurement::visibleFrom());
+        $this->put($update, ['visible_from' => ''])->assertRedirect($page)->assertSessionHasNoErrors();
+        $this->assertSame('', Measurement::visibleFrom());
+
+        $developer->put('measurement-access.key', Hash::make('rotated-developer-code-for-test'));
+        $this->put($update, ['visible_from' => '2026-12-30T13:10'])->assertNotFound();
     }
 
     public function test_mqtt_topics_are_fixed_and_not_editable_from_menu(): void

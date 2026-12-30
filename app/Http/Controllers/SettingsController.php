@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\Measurement;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\DataReset;
@@ -181,7 +182,10 @@ class SettingsController extends Controller
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
-        $query = ActivityLog::query()->with('user:id,name')->latest('created_at');
+        $visibleLogs = ActivityLog::query()->where(fn ($query) => $query
+            ->whereNull('properties->subject_key')
+            ->orWhere('properties->subject_key', '!=', Measurement::VISIBLE_FROM_SETTING));
+        $query = (clone $visibleLogs)->with('user:id,name')->latest('created_at');
 
         if (! empty($filters['q'])) {
             $term = '%'.$filters['q'].'%';
@@ -199,10 +203,10 @@ class SettingsController extends Controller
             'filters' => ['q' => $filters['q'] ?? '', 'user_id' => $filters['user_id'] ?? null],
             'users' => User::query()->orderBy('name')->get(['id', 'name']),
             'stats' => [
-                'total' => ActivityLog::count(),
-                'today' => ActivityLog::where('created_at', '>=', $now->copy()->startOfDay())->count(),
-                'week' => ActivityLog::where('created_at', '>=', $now->copy()->startOfWeek())->count(),
-                'month' => ActivityLog::where('created_at', '>=', $now->copy()->startOfMonth())->count(),
+                'total' => $visibleLogs->count(),
+                'today' => (clone $visibleLogs)->where('created_at', '>=', $now->copy()->startOfDay())->count(),
+                'week' => (clone $visibleLogs)->where('created_at', '>=', $now->copy()->startOfWeek())->count(),
+                'month' => (clone $visibleLogs)->where('created_at', '>=', $now->copy()->startOfMonth())->count(),
             ],
         ]);
     }

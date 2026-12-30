@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\HistoricalDataController;
+use App\Http\Controllers\MeasurementVisibilityController;
 use App\Http\Controllers\GatewayController;
 use App\Http\Controllers\Api\GatewayApiController;
 use App\Http\Controllers\SettingsController;
@@ -104,6 +105,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/system/reset-data', [SettingsController::class, 'resetData'])
             ->middleware('throttle:5,1')
             ->name('resetData');
+        Route::get('/tools/sensor-window', [MeasurementVisibilityController::class, 'show'])->name('measurementVisibility');
+        Route::post('/tools/sensor-window/access', [MeasurementVisibilityController::class, 'unlock'])->name('measurementVisibility.unlock');
+        Route::put('/tools/sensor-window', [MeasurementVisibilityController::class, 'update'])->name('measurementVisibility.update');
         Route::get('/audit-log', [SettingsController::class, 'auditLog'])->name('auditLog');
         Route::get('/scope', [SettingsController::class, 'scopeAssignment'])->name('scope');
         Route::post('/scope/{id}', [SettingsController::class, 'updateScope'])->name('scopeUpdate');
