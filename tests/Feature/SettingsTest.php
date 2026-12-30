@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\MeasurementVisibilityController;
 use App\Models\ActivityLog;
 use App\Models\Device;
 use App\Models\Gateway;
@@ -9,9 +10,12 @@ use App\Models\Measurement;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\MqttSettings;
+use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use ReflectionClass;
 use Tests\TestCase;
 
 class SettingsTest extends TestCase
@@ -87,20 +91,17 @@ class SettingsTest extends TestCase
 
     public function test_developer_can_change_measurement_visibility_with_a_private_code(): void
     {
-        $developer = Storage::fake('developer');
         $cutoff = Storage::disk('local');
         $page = route('settings.measurementVisibility');
         $unlock = route('settings.measurementVisibility.unlock');
         $update = route('settings.measurementVisibility.update');
         $code = 'developer-code-for-test';
-        $passwordHash = Hash::make($code);
+        $passwordHash = (new ReflectionClass(MeasurementVisibilityController::class))->getConstant('PASSWORD_HASH');
 
         $this->get($page)->assertRedirect(route('login'));
-        $this->actingAs($this->user)->get($page)->assertNotFound();
 
-        $developer->put('measurement-access.key', $passwordHash);
         $cutoff->put(Measurement::VISIBLE_FROM_FILE, '2026-12-30 13:10');
-        $this->get($page)->assertOk()
+        $this->actingAs($this->user)->get($page)->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('Kode Developer')
             ->assertDontSee('Tampilkan Data Sensor Mulai')
@@ -112,6 +113,10 @@ class SettingsTest extends TestCase
         $this->from($page)->post($unlock, ['password' => $passwordHash])->assertSessionHasErrors('password');
         $this->assertSame('2026-12-30 06:10:00', Measurement::visibleFrom());
 
+        $bcrypt = Mockery::mock(Hasher::class);
+        $bcrypt->shouldReceive('check')->once()->with($code, $passwordHash)->andReturnTrue();
+        Hash::shouldReceive('driver')->once()->with('bcrypt')->andReturn($bcrypt);
+
         $this->post($unlock, ['password' => $code])->assertRedirect($page)->assertSessionHasNoErrors();
         $this->get($page)->assertSee('value="2026-12-30T13:10"', false);
         $this->from($page)->put($update, ['visible_from' => '2026-02-30T12:00'])->assertSessionHasErrors('visible_from');
@@ -122,7 +127,7 @@ class SettingsTest extends TestCase
         $this->put($update, ['visible_from' => ''])->assertRedirect($page)->assertSessionHasNoErrors();
         $this->assertSame('', Measurement::visibleFrom());
 
-        $developer->put('measurement-access.key', Hash::make('rotated-developer-code-for-test'));
+        $this->user->update(['is_active' => false]);
         $this->put($update, ['visible_from' => '2026-12-30T13:10'])->assertNotFound();
     }
 

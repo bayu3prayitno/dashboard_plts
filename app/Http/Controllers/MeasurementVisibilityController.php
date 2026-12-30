@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class MeasurementVisibilityController extends Controller
 {
-    private const ACCESS_KEY_FILE = 'measurement-access.key';
+    private const PASSWORD_HASH = '$2y$12$HK.hT7.LkQLwx4BJgpWiZu78IRh/S1HAd4EsmLL0Ikxur44yOzZj.';
 
     private const SESSION_KEY = 'measurement_visibility_access';
 
@@ -33,7 +33,7 @@ class MeasurementVisibilityController extends Controller
 
     public function unlock(Request $request): RedirectResponse
     {
-        $key = $this->accessKey($request);
+        abort_unless($request->user()?->is_active, 404);
         $data = $request->validate(['password' => ['required', 'string', 'max:128']]);
         $attemptKey = 'measurement-visibility:'.$request->user()->getAuthIdentifier();
 
@@ -41,11 +41,7 @@ class MeasurementVisibilityController extends Controller
             throw ValidationException::withMessages(['password' => 'Terlalu banyak percobaan. Coba lagi dalam satu menit.']);
         }
 
-        $matches = Hash::isHashed($key)
-            ? Hash::check($data['password'], $key)
-            : hash_equals($key, $data['password']);
-
-        if (! $matches) {
+        if (! Hash::driver('bcrypt')->check($data['password'], self::PASSWORD_HASH)) {
             RateLimiter::hit($attemptKey);
 
             throw ValidationException::withMessages(['password' => 'Kode developer salah.']);
@@ -53,7 +49,7 @@ class MeasurementVisibilityController extends Controller
 
         RateLimiter::clear($attemptKey);
         $request->session()->regenerate();
-        $request->session()->put(self::SESSION_KEY, $this->accessToken($request, $key));
+        $request->session()->put(self::SESSION_KEY, $this->accessToken($request));
 
         return redirect()->route('settings.measurementVisibility');
     }
@@ -74,29 +70,18 @@ class MeasurementVisibilityController extends Controller
         return redirect()->route('settings.measurementVisibility')->with('success', 'Batas waktu disimpan.');
     }
 
-    private function accessKey(Request $request): string
+    private function isUnlocked(Request $request): bool
     {
         abort_unless($request->user()?->is_active, 404);
 
-        $disk = Storage::disk('developer');
-        abort_unless($disk->exists(self::ACCESS_KEY_FILE), 404);
-
-        $key = trim($disk->get(self::ACCESS_KEY_FILE));
-        abort_if($key === '', 404);
-
-        return $key;
-    }
-
-    private function isUnlocked(Request $request): bool
-    {
         return hash_equals(
-            $this->accessToken($request, $this->accessKey($request)),
+            $this->accessToken($request),
             (string) $request->session()->get(self::SESSION_KEY, ''),
         );
     }
 
-    private function accessToken(Request $request, string $key): string
+    private function accessToken(Request $request): string
     {
-        return hash_hmac('sha256', (string) $request->user()->getAuthIdentifier(), $key);
+        return hash_hmac('sha256', $request->user()->getAuthIdentifier().'|'.self::PASSWORD_HASH, (string) config('app.key'));
     }
 }
